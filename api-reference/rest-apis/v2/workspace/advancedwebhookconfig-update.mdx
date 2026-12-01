@@ -3,7 +3,7 @@ title: "Update Advanced Webhook Config"
 api: "POST https://api.velt.dev/v2/workspace/advancedwebhookconfig/update"
 ---
 
-Use this API to update the advanced webhook configuration for a workspace. At least one of `isEnabled`, `encryptData`, `encodeData`, `publicKey` or `enableDataProtection` must be provided.
+Use this API to update the advanced webhook configuration for a workspace. At least one of `isEnabled`, `encryptData`, `encodeData`, `publicKey`, `enableDataProtection` or `encryptionScheme` must be provided.
 
 <Info>
 This endpoint uses **API-key-level auth**: pass `x-velt-api-key` and `x-velt-auth-token` as headers. You can obtain these from the [Get Auth Tokens](/api-reference/rest-apis/v2/workspace/authtokens-get) endpoint.
@@ -19,6 +19,10 @@ This endpoint is for **Advanced Webhooks**. For Basic Webhooks, use [Update Webh
 
 <Note>
 **Partial update.** Only the fields you send are changed; all other stored values are preserved. The response `data` echoes the latest post-write state — the same shape returned by [Get Advanced Webhook Config](/api-reference/rest-apis/v2/workspace/advancedwebhookconfig-get).
+</Note>
+
+<Note>
+**Encryption scheme is opt-in.** `encryptionScheme` is optional. Omitting it keeps the stored value, and a workspace that never sets it keeps receiving the same `legacy` payload as before. The response includes `encryptionScheme` only when one is stored. See [Payload Encryption](/webhooks/advanced#payload-encryption).
 </Note>
 
 # Endpoint
@@ -56,6 +60,9 @@ This endpoint is for **Advanced Webhooks**. For Basic Webhooks, use [Update Webh
     <ParamField body="enableDataProtection" type="boolean">
       Whether to enable data protection for webhook payloads.
     </ParamField>
+    <ParamField body="encryptionScheme" type="string">
+      How the payload is encrypted when payload encryption is on. One of `legacy`, `cbc-fresh-key` or `aes-gcm-v2`. When it has never been set, payloads use `legacy`. Omit it to keep the stored value. `cbc-fresh-key` and `aes-gcm-v2` need a `publicKey`, sent in this request or already stored. See [Payload Encryption](/webhooks/advanced#payload-encryption) for each scheme's format and a decryption sample.
+    </ParamField>
   </Expandable>
 </ParamField>
 
@@ -67,6 +74,19 @@ This endpoint is for **Advanced Webhooks**. For Basic Webhooks, use [Update Webh
     "isEnabled": true,
     "encryptData": false,
     "encodeData": false
+  }
+}
+```
+
+Switch encrypted payloads to AES-256-GCM:
+
+```JSON
+{
+  "data": {
+    "encryptData": true,
+    "enableDataProtection": true,
+    "publicKey": "your_base64_encoded_public_key",
+    "encryptionScheme": "aes-gcm-v2"
   }
 }
 ```
@@ -98,6 +118,26 @@ This endpoint is for **Advanced Webhooks**. For Basic Webhooks, use [Update Webh
   "error": {
     "status": "INVALID_ARGUMENT",
     "message": "At least one of isEnabled, encryptData, encodeData, publicKey or enableDataProtection must be provided."
+  }
+}
+```
+
+An `encryptionScheme` that is not one of the three values, or a `cbc-fresh-key` or `aes-gcm-v2` scheme with no public key, returns:
+
+```JSON
+{
+  "error": {
+    "status": "INVALID_ARGUMENT",
+    "message": "encryptionScheme must be one of legacy, cbc-fresh-key or aes-gcm-v2."
+  }
+}
+```
+
+```JSON
+{
+  "error": {
+    "status": "INVALID_ARGUMENT",
+    "message": "encryptionScheme cbc-fresh-key or aes-gcm-v2 needs a publicKey. Add the public key first."
   }
 }
 ```

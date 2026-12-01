@@ -21,6 +21,10 @@ Currently only supported for Basic Webhooks.
 The response `data` echoes the latest post-write state as `{ useWebhookService, webhookServiceConfig }` — the same shape returned by [Get Webhook Config](/api-reference/rest-apis/v2/workspace/webhookconfig-get). Fields not part of your request fall back to the existing stored values.
 </Note>
 
+<Note>
+**Encryption scheme is opt-in.** `encryptionScheme` is optional. Omitting it keeps the stored value, and a workspace that never sets it keeps receiving the same `legacy` payload as before. The response includes `encryptionScheme` only when one is stored. See [Payload Encryption](/webhooks/basic#payload-encryption).
+</Note>
+
 # Endpoint
 
 `POST https://api.velt.dev/v2/workspace/webhookconfig/update`
@@ -62,8 +66,14 @@ The response `data` echoes the latest post-write state as `{ useWebhookService, 
         <ParamField body="encryptData" type="boolean">
           Whether to encrypt the webhook payload.
         </ParamField>
+        <ParamField body="enableDataProtection" type="boolean">
+          Turns payload protection on or off. Set it to `true` together with `encryptData` or `encodeData`.
+        </ParamField>
         <ParamField body="publicKey" type="string">
           Public key used for payload encryption.
+        </ParamField>
+        <ParamField body="encryptionScheme" type="string">
+          How the payload is encrypted when payload encryption is on. One of `legacy`, `cbc-fresh-key` or `aes-gcm-v2`. When it has never been set, payloads use `legacy`. Omit it to keep the stored value. `cbc-fresh-key` and `aes-gcm-v2` need a `publicKey`, sent in this request or already stored. See [Payload Encryption](/webhooks/basic#payload-encryption) for each scheme's format and a decryption sample.
         </ParamField>
         <ParamField body="triggers" type="object">
           Event triggers that activate webhook notifications. Each key is an event type string and the value is a boolean to enable (`true`) or disable (`false`) that trigger. See [Webhooks](/webhooks/advanced) for the full list of event types. Common keys include:
@@ -123,6 +133,21 @@ The response `data` echoes the latest post-write state as `{ useWebhookService, 
 }
 ```
 
+Switch encrypted payloads to AES-256-GCM:
+
+```JSON
+{
+  "data": {
+    "webhookServiceConfig": {
+      "enableDataProtection": true,
+      "encryptData": true,
+      "publicKey": "your_base64_encoded_public_key",
+      "encryptionScheme": "aes-gcm-v2"
+    }
+  }
+}
+```
+
 # Example Response
 
 #### Success Response
@@ -151,6 +176,26 @@ The response `data` echoes the latest post-write state as `{ useWebhookService, 
   "error": {
     "status": "INVALID_ARGUMENT",
     "message": "Invalid webhook service configuration."
+  }
+}
+```
+
+An `encryptionScheme` that is not one of the three values, or a `cbc-fresh-key` or `aes-gcm-v2` scheme with no public key, returns:
+
+```JSON
+{
+  "error": {
+    "status": "INVALID_ARGUMENT",
+    "message": "encryptionScheme must be one of legacy, cbc-fresh-key or aes-gcm-v2."
+  }
+}
+```
+
+```JSON
+{
+  "error": {
+    "status": "INVALID_ARGUMENT",
+    "message": "encryptionScheme cbc-fresh-key or aes-gcm-v2 needs a publicKey. Add the public key first."
   }
 }
 ```

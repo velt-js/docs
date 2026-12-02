@@ -1,27 +1,57 @@
-## Whitelisting Rules for Content Security Policy (CSP)
+---
+title: "Content Security Policy (CSP)"
+description: "The sources to add to your Content Security Policy so the Velt SDK can load, sign in, sync data, and show attachments and recordings."
+---
 
-If you have a Content Security Policy (CSP) enabled in your app configuration, ensure that the following URLs are whitelisted:
+If your app sends a `Content-Security-Policy` header, add the sources below next to your own (`'self'` and so on). The SDK loads its bundle from `cdn.velt.dev`, so these sources apply to every framework.
 
-### script-src
-- `*.velt.dev`
-- `*.api.velt.dev`
-- `*.firebaseio.com`
-- `*.googleapis.com`
-- `wss://*.firebaseio.com`
-- `wss://*.firebasedatabase.app`
+## Header
 
-### connect-src
-- `*.velt.dev`
-- `*.api.velt.dev`
-- `*.firebaseio.com` 
-- `*.googleapis.com`
-- `wss://*.firebaseio.com`
-- `wss://*.firebasedatabase.app`
+Merge each directive into the matching directive of your existing policy.
 
-### img-src
-- `storage.googleapis.com`
-- `firebasestorage.googleapis.com`
+```text
+script-src https://cdn.velt.dev https://*.firebaseio.com https://*.firebasedatabase.app;
+connect-src https://api.velt.dev https://cdn.velt.dev https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebasestorage.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app;
+style-src 'unsafe-inline' https://cdn.velt.dev;
+img-src data: blob: https://firebasestorage.googleapis.com https://storage.googleapis.com https://snippyly.com https://*.googleusercontent.com;
+media-src blob: https://firebasestorage.googleapis.com https://storage.googleapis.com;
+worker-src blob:;
+frame-src https://*.firebaseio.com https://*.firebasedatabase.app
+```
 
-### media-src
-- `storage.googleapis.com`
-- `firebasestorage.googleapis.com`
+## Sources by directive
+
+| Directive | Sources | Why |
+|---|---|---|
+| `script-src` | `https://cdn.velt.dev`<br/>`https://*.firebaseio.com`<br/>`https://*.firebasedatabase.app` | The SDK bundle and its code chunks. The live database falls back to script-tag long polling when WebSocket is blocked. |
+| `connect-src` | `https://api.velt.dev`<br/>`https://cdn.velt.dev`<br/>`https://identitytoolkit.googleapis.com`<br/>`https://securetoken.googleapis.com`<br/>`https://firestore.googleapis.com`<br/>`https://firebasestorage.googleapis.com`<br/>`https://*.firebaseio.com`<br/>`wss://*.firebaseio.com`<br/>`https://*.firebasedatabase.app`<br/>`wss://*.firebasedatabase.app` | The Velt API (auth, huddle ICE servers, recordings, AI, transcription, screenshots, analytics). Sign-in and token refresh. The comments database. File uploads. The live database and notifications. |
+| `style-src` | `'unsafe-inline'`<br/>`https://cdn.velt.dev` | `velt.css`. Velt components add `<style>` tags at runtime, so inline styles must be allowed. |
+| `img-src` | `data:`<br/>`blob:`<br/>`https://firebasestorage.googleapis.com`<br/>`https://storage.googleapis.com`<br/>`https://snippyly.com`<br/>`https://*.googleusercontent.com` | Attachments, screenshots, emoji images, default avatars (`snippyly.com`), and Google profile photos. |
+| `media-src` | `blob:`<br/>`https://firebasestorage.googleapis.com`<br/>`https://storage.googleapis.com` | Recording preview and playback. |
+| `worker-src` | `blob:` | The presence heartbeat runs in a worker built from a blob. |
+| `frame-src` | `https://*.firebaseio.com`<br/>`https://*.firebasedatabase.app` | The live database long-poll fallback uses a hidden frame. |
+
+<Note>
+The live database host depends on your API key and its region, and live connections move to shard hosts. Keep the `*.firebaseio.com` and `*.firebasedatabase.app` wildcards rather than listing a single host.
+</Note>
+
+<Tip>
+If you set `photoUrl` on your users, add the host that serves those images to `img-src`.
+</Tip>
+
+## With proxyConfig
+
+If you route Velt traffic through your own [proxy server](/security/proxy-server), each host you set in [`proxyConfig`](/api-reference/sdk/models/data-models#proxyconfig) replaces its default host in the policy:
+
+| `proxyConfig` field | Replaces |
+|---|---|
+| `cdnHost` | `https://cdn.velt.dev` |
+| `apiHost` | `https://api.velt.dev` |
+| `authHost` | `https://identitytoolkit.googleapis.com` and `https://securetoken.googleapis.com` |
+| `v2DbHost` | `https://firestore.googleapis.com` |
+| `v1DbHost` | The `*.firebaseio.com` and `*.firebasedatabase.app` entries in `script-src`, `connect-src` (including `wss://`), and `frame-src` |
+| `storageHost` | `https://firebasestorage.googleapis.com` in `connect-src` (uploads) |
+
+<Note>
+Images and recordings saved before you switch to a proxy keep their Google storage links. Leave `firebasestorage.googleapis.com` and `storage.googleapis.com` in `img-src` and `media-src`.
+</Note>
